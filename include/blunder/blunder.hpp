@@ -41,11 +41,7 @@ public:
     const PixelGrid&    GetPixelGrid() const;
     Vector2             screen_coords_to_camera(int x, int y) const;
 private:
-    Color light_contribution(
-        const Color& surface_color,
-        const Light& light,
-        const Vector3& hit_point,
-        const Vector3& normal) const;
+    Color light_contribution(const Hit& hit, const Light& light) const;
 
     Color               get_incomming_light(const Scene& scene, const Line3& ray);
     Color               trace_ray(const Scene& scene, const Line3& ray, int depth);

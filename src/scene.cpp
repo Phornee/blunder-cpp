@@ -13,11 +13,11 @@
 Scene::Scene()
     : camera(Vector3{0.0, 0.0, 10.0}, Vector3{0.0, 0.0, -1.0}, Vector2{0.053, 0.0402}, 0.05)
 {
-    Material& red_mat = add_material("Red", Color{0.9, 0.5, 0.5}, 0.5);
-    Material& blue_mat = add_material("Blue", Color{0.5, 0.5, 0.9}, 0.5);
-    Material& green_mat = add_material("Green", Color{0.2, 0.9, 0.2}, 0.5);
-    Material& yellow_mat = add_material("Yellow", Color{0.9, 0.8, 0.2}, 0.1, std::make_unique<Texture>("assets/beige-limestone-tiles-2k.jpg"));
-    Material& white_mat = add_material("White", Color{0.9, 0.9, 0.9}, 0.1, std::make_unique<Texture>("assets/beige-limestone-tiles-2k.jpg"));
+    Material& red_mat = add_material("Red", Color{0.9, 0.5, 0.5}, 7.0, 0.5);
+    Material& blue_mat = add_material("Blue", Color{0.5, 0.5, 0.9}, 7.0, 0.5);
+    Material& green_mat = add_material("Green", Color{0.2, 0.9, 0.2}, 7.0, 0.0);
+    Material& yellow_mat = add_material("Yellow", Color{0.9, 0.8, 0.2}, 7.0, 0.1, std::make_unique<Texture>("assets/textures/beige-limestone-tiles-2k.jpg"));
+    Material& white_mat = add_material("White", Color{0.9, 0.9, 0.9}, 7.0, 0.1, std::make_unique<Texture>("assets/textures/beige-limestone-tiles-2k.jpg"));
 
     lights.push_back(std::make_unique<AmbientLight>("Omnilight", Color{0.0, 0.0, 0.2}));
     lights.push_back(std::make_unique<PointLight>("WhiteLight", Color{1.0, 1.0, 1.0}, Vector3{-3.5, 0.0, 2.0}, 0.5));
@@ -28,7 +28,7 @@ Scene::Scene()
     objects.push_back(std::make_unique<PlaneObject>("Floor", white_mat, Vector3{0.0, -3.0, 0.0}, Vector3{0.0, 1.0, 0.0}));
     objects.push_back(std::make_unique<TriangleObject>(
         "YellowTriangle", yellow_mat, Vector3{1.5, -2.4, 0.0}, Vector3{4.0, -2.4, 0.0}, Vector3{2.8, 0.0, 0.0}));
-    auto cube = std::make_unique<MeshObject>("Cube", green_mat, "assets/mahouBottle.obj");
+    auto cube = std::make_unique<MeshObject>("Cube", green_mat, "assets/models/toroid.obj");
     Matrix4 cube_transform =    Matrix4::scaling(Vector3{0.5, 0.5, 0.5}) *
                                 Matrix4::translation(Vector3{-1.0, -1.3, 3.0}) *
                                 Matrix4::rotation_y(45.0);
@@ -40,6 +40,7 @@ Scene::Scene()
 Material& Scene::add_material(
     std::string name,
     Color color,
+    double specular_factor,
     double reflectivity,
     std::unique_ptr<Texture> texture)
 {
@@ -53,6 +54,7 @@ Material& Scene::add_material(
         std::make_unique<Material>(
             std::move(name),
             color,
+            specular_factor,
             reflectivity,
             std::move(texture));
     Material& result = *material;

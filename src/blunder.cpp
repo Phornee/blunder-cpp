@@ -26,9 +26,10 @@ namespace
     constexpr int SamplesPerPixel = 20;
     constexpr int ShadowSamplesPerLight = 16;
     constexpr double RayDirectionStandardDeviation = 0.001;
-    constexpr int DepthLimit = 2;
+    constexpr int DepthLimit = 3;
 
     // constexpr int SamplesPerPixel = 1; // 50
+    // constexpr int ShadowSamplesPerLight = 1;
     // constexpr double RayDirectionStandardDeviation = 0; // 0.001
     // constexpr int DepthLimit = 0; // 10
 
@@ -84,17 +85,16 @@ Blunder::Blunder()
 
 Blunder::~Blunder() = default;
 
-Color Blunder::light_contribution(
-    const Color &surface_color,
-    const Light &light,
-    const Vector3 &hit_point,
-    const Vector3 &normal) const
+Color Blunder::light_contribution(const Hit& hit, const Light& light) const
 {
+    const Vector3& hit_point = hit.point;
+    const Vector3& normal = hit.normal;
     const Vector3 direction_to_light = light.direction_to_light(hit_point);
     if (direction_to_light.dot(normal) <= 0.0) {
         return Color{};
     }
 
+    const Color surface_color = hit.object->albedo_at(hit_point);
     const double intensity = light.intensity(hit_point, normal);
 
     double shadow_factor = 0.0;
@@ -102,12 +102,15 @@ Color Blunder::light_contribution(
         shadow_factor = shadow_attenuation(*scene_, light, hit_point);
     }
 
+    // Diffuse contribution
     Color contribution = surface_color * light.color() * (intensity * (1.0 - shadow_factor));
+
+    //Specular contribution
     if (light.is_specular()) {
         const Vector3 incoming = -1.0 * direction_to_light;
         const Vector3 reflected = incoming.reflect(normal).normalized();
         const Vector3 view = (scene_->camera.position - hit_point).normalized();
-        const double specular = std::pow(reflected.dot(view), 7.0);
+        const double specular = std::pow(reflected.dot(view), hit.object->material().specular_factor());
         if (specular > 0.0){
             contribution = contribution + light.color() * (specular * (1.0 - shadow_factor));
         }
@@ -236,13 +239,10 @@ Color Blunder::trace_ray(const Scene &scene, const Line3 &ray, int depth)
         return Color{};
     }
 
-    const Vector3 hit_point = ray.calc_point(hit->lambda);
-    const Vector3& normal = hit->normal;
-    const Color surface_color = hit->object->albedo_at(hit_point);
     Color color;
     for (const std::unique_ptr<Light> &light : scene.lights)
     {
-        color = color + this->light_contribution(surface_color, *light, hit_point, normal);
+        color = color + this->light_contribution(*hit, *light);
     }
 
     // Trivial case of recursion: stop bouncing rays after a certain depth to avoid infinite recursion and excessive computation.
@@ -251,8 +251,8 @@ Color Blunder::trace_ray(const Scene &scene, const Line3 &ray, int depth)
         return color;
     }
     // Reflective contribution
-    const Vector3 reflected = ray.direction().reflect(normal).normalized();
-    const Line3 reflected_ray{hit_point + reflected * epsilon, hit_point + reflected};
+    const Vector3 reflected = ray.direction().reflect(hit->normal).normalized();
+    const Line3 reflected_ray{hit->point + reflected * epsilon, hit->point + reflected};
 
     Color reflective_color = this->trace_ray(scene, reflected_ray, depth + 1);
 

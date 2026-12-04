@@ -21,6 +21,7 @@ public:
     Material& add_material(
         std::string name,
         Color color,
+        double specular_factor = 7.0,
         double reflectivity = 0.0,
         std::unique_ptr<Texture> texture = nullptr);
     const std::vector<std::unique_ptr<Material>>&   materials() const;

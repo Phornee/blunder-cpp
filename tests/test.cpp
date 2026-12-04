@@ -69,6 +69,21 @@ int main()
     assert(octree_mesh.closest_intersection(mesh_ray).has_value());
     assert(!(octree_mesh.normal_at(mesh_hit_point) == Vector3::zero));
 
+    const MeshObject backface_mesh(
+        "BackfaceMesh",
+        shared_material,
+        "tests/fixtures/backface_culling.yml");
+    const Line3 front_face_ray{
+        Vector3{0.0, 0.0, 1.0},
+        Vector3{0.0, 0.0, -1.0}};
+    const Line3 back_face_ray{
+        Vector3{0.0, 0.0, -1.0},
+        Vector3{0.0, 0.0, 1.0}};
+    assert(backface_mesh.intersects(front_face_ray).size() == 1);
+    assert(backface_mesh.closest_intersection(front_face_ray).has_value());
+    assert(backface_mesh.intersects(back_face_ray).empty());
+    assert(!backface_mesh.closest_intersection(back_face_ray).has_value());
+
     const MeshObject yaml_mesh("YamlMesh", shared_material, "assets/cubo.yml");
     assert(yaml_mesh.bounding_box().has_value());
     assert((yaml_mesh.bounding_box()->minimum() == Vector3{-1.0, -1.0, -1.0}));
