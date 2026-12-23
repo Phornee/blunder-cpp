@@ -193,9 +193,12 @@ mesh_parser::ParsedMesh BlunderParser::parse(std::istream& stream) const
     std::istringstream points_input(text);
     std::istringstream faces_input(text);
 
-    return mesh_parser::ParsedMesh{
-        parse_points(points_input),
-        parse_faces(faces_input)};
+    mesh_parser::ParsedMesh mesh;
+    for (const Vector3& point : parse_points(points_input)) {
+        mesh.vertices.push_back({point, Vector3{0.0, 0.0, 0.0}});
+    }
+    mesh.faces = parse_faces(faces_input);
+    return mesh;
 }
 
 }

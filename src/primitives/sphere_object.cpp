@@ -16,7 +16,6 @@ SphereObject::SphereObject(
 {
     transform_ = Matrix4::translation(center);
     transformed_shape_ = std::make_unique<Sphere>(center, radius);
-    bounding_box_ = std::nullopt;
 }
 
 void SphereObject::transform_shape() const
@@ -28,6 +27,7 @@ void SphereObject::transform_shape() const
     static_cast<Sphere*>(transformed_shape_.get())->c = transformed_center;
     static_cast<Sphere*>(transformed_shape_.get())->r = transformed_radius;
     const Vector3 extent{transformed_radius, transformed_radius, transformed_radius};
+    bounding_box_ = std::nullopt;
 }
 
 Color SphereObject::albedo_at(const Vector3&) const

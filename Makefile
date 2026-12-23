@@ -11,6 +11,7 @@ JOBS ?= 4
 rwildcard = $(wildcard $(1)$(2)) $(foreach dir,$(wildcard $(1)*),$(if $(wildcard $(dir)/.),$(call rwildcard,$(dir)/,$(2))))
 
 SOURCES := $(call rwildcard,src/,*.cpp)
+RENDERER_SOURCES := $(filter-out src/app.cpp src/profile.cpp,$(SOURCES))
 HEADERS := $(call rwildcard,include/,*.hpp) $(call rwildcard,../geom3/include/,*.hpp)
 GEOM_SOURCES := $(call rwildcard,../geom3/src/,*.cpp)
 GEOM_HEADERS := $(call rwildcard,../geom3/include/,*.hpp)
@@ -49,11 +50,14 @@ else
 endif
 
 LIBRARY := ../geom3/build/$(CONFIG)/libgeom3.a
-OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(SOURCES))
+RENDERER_OBJECTS := $(patsubst src/%.cpp,$(BUILD_DIR)/%.o,$(RENDERER_SOURCES))
+APP_OBJECTS := $(RENDERER_OBJECTS) $(BUILD_DIR)/app.o
+PROFILE_OBJECT := $(BUILD_DIR)/profile.o
 TEST_OBJECT := $(BUILD_DIR)/tests/test.o
 TEST_TARGET := $(BUILD_DIR)/blunder_tests.exe
+PROFILE_TARGET := $(BUILD_DIR)/blunder_profile.exe
 
-.PHONY: all clean debug test _build _test check-sdl
+.PHONY: all clean debug test profile _build _test _profile check-sdl
 
 # Build the application with the requested parallelism.
 all:
@@ -69,6 +73,12 @@ test:
 _test: $(TEST_TARGET)
 	$(TEST_TARGET)
 
+# Build the headless renderer profiling executable.
+profile:
+	$(MAKE) -j$(JOBS) _profile
+
+_profile: $(PROFILE_TARGET)
+
 # Fail with an actionable message when SDL3 development files are unavailable.
 check-sdl:
 	@$(PKG_CONFIG) --exists sdl3 sdl3-image || (echo "SDL3 and SDL3_image development files were not found. Install them and pkg-config, then retry." && exit 1)
@@ -78,8 +88,12 @@ $(LIBRARY): $(GEOM_SOURCES) $(GEOM_HEADERS)
 	$(MAKE) -C ../geom3 CONFIG=$(CONFIG) JOBS=$(JOBS)
 
 # Link the application objects with the geom3 static library.
-$(APP_TARGET): $(OBJECTS) $(LIBRARY) Makefile | check-sdl
-	$(CXX) $(CXXFLAGS) $(OBJECTS) $(LIBRARY) $(SDL_LINK_LIBS) -o $@
+$(APP_TARGET): $(APP_OBJECTS) $(LIBRARY) Makefile | check-sdl
+	$(CXX) $(CXXFLAGS) $(APP_OBJECTS) $(LIBRARY) $(SDL_LINK_LIBS) -o $@
+
+# Link the headless renderer without the GUI application's entry point.
+$(PROFILE_TARGET): $(PROFILE_OBJECT) $(RENDERER_OBJECTS) $(LIBRARY) Makefile | check-sdl
+	$(CXX) $(CXXFLAGS) $(PROFILE_OBJECT) $(RENDERER_OBJECTS) $(LIBRARY) $(SDL_LINK_LIBS) -o $@
 
 # Compile each source into the build directory; changes to public headers rebuild it.
 $(BUILD_DIR)/%.o: src/%.cpp $(HEADERS) | check-sdl
@@ -91,8 +105,8 @@ $(TEST_OBJECT): tests/test.cpp $(HEADERS) | check-sdl
 	$(MKDIR)
 	$(CXX) $(CPPFLAGS) $(SDL_CFLAGS) $(CXXFLAGS) -c $< -o $@
 
-$(TEST_TARGET): $(TEST_OBJECT) $(filter-out $(BUILD_DIR)/app.o $(BUILD_DIR)/mini_font.o,$(OBJECTS)) $(LIBRARY) Makefile
-	$(CXX) $(CXXFLAGS) $(TEST_OBJECT) $(filter-out $(BUILD_DIR)/app.o $(BUILD_DIR)/mini_font.o,$(OBJECTS)) $(LIBRARY) $(SDL_LINK_LIBS) -o $@
+$(TEST_TARGET): $(TEST_OBJECT) $(filter-out $(BUILD_DIR)/mini_font.o,$(RENDERER_OBJECTS)) $(LIBRARY) Makefile
+	$(CXX) $(CXXFLAGS) $(TEST_OBJECT) $(filter-out $(BUILD_DIR)/mini_font.o,$(RENDERER_OBJECTS)) $(LIBRARY) $(SDL_LINK_LIBS) -o $@
 
 # Convenience target for a debug build.
 debug:

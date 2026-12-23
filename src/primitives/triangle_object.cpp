@@ -22,7 +22,8 @@ TriangleObject::TriangleObject(
       b_uv_(uv_b),
       c_uv_(uv_c)
 {
-    transformed_shape_ = std::make_unique<Triangle3>(point_a, point_b, point_c);
+    transform_shape();
+    // transformed_shape_ = std::make_unique<Triangle3>(point_a, point_b, point_c);
 }
 
 void TriangleObject::transform_shape() const

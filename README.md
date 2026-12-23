@@ -84,6 +84,15 @@ To run Blunder with its timing output in VS Code's integrated terminal, open
 **Tasks: Run Task** from the Command Palette and choose **Run Blunder (Release)
 in Terminal**. Choose the Debug task to build and run the debug configuration.
 
+Build the headless profiling executable with `make profile`. It renders the
+default scene into Blunder's in-memory pixel grid using one render worker and
+does not create a window. Run it from this directory so the texture paths
+resolve:
+
+```sh
+./build/release/blunder_profile.exe
+```
+
 ## Mesh files
 
 `MeshObject` accepts the existing YAML mesh format and Wavefront OBJ files.

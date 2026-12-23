@@ -10,9 +10,15 @@
 
 namespace mesh_parser {
 
+struct ParsedVertex
+{
+    Vector3 position;
+    Vector3 normal{0.0, 0.0, 0.0};
+};
+
 struct ParsedMesh
 {
-    std::vector<Vector3> points;
+    std::vector<ParsedVertex> vertices;
     std::vector<std::array<std::size_t, 3>> faces;
 };
 

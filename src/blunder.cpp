@@ -23,25 +23,66 @@
 
 namespace
 {
-    constexpr int SamplesPerPixel = 20;
-    constexpr int ShadowSamplesPerLight = 16;
+    constexpr int SamplesPerPixel = 10;
+    constexpr int ShadowSamplesPerLight = 8;
     constexpr double RayDirectionStandardDeviation = 0.001;
-    constexpr int DepthLimit = 3;
+    constexpr int DepthLimit = 2;
+
 
     // constexpr int SamplesPerPixel = 1; // 50
     // constexpr int ShadowSamplesPerLight = 1;
     // constexpr double RayDirectionStandardDeviation = 0; // 0.001
     // constexpr int DepthLimit = 0; // 10
 
+    constexpr double AtmosphereDensity = 0.2;
+    constexpr Color AtmosphereColor{1.0, 1.0, 1.0};
+    constexpr std::size_t UnitVectorCount = 1024;
+
+    Vector3 generate_unit_vector(
+        std::mt19937& random_engine,
+        std::uniform_real_distribution<double>& unit_distribution)
+    {
+        double x = 0.0;
+        double y = 0.0;
+        double radius_squared = 0.0;
+        do
+        {
+            x = unit_distribution(random_engine);
+            y = unit_distribution(random_engine);
+            radius_squared = x * x + y * y;
+        } while (radius_squared >= 1.0 || radius_squared == 0.0);
+
+        const double scale = 2.0 * std::sqrt(1.0 - radius_squared);
+        return {x * scale, y * scale, 1.0 - 2.0 * radius_squared};
+    }
+
+    const std::vector<Vector3>& random_unit_vectors()
+    {
+        static const std::vector<Vector3> vectors = []
+        {
+            std::vector<Vector3> result;
+            result.reserve(UnitVectorCount);
+            std::mt19937 random_engine(std::random_device{}());
+            std::uniform_real_distribution<double> unit_distribution(-1.0, 1.0);
+            for (std::size_t index = 0; index < UnitVectorCount; ++index)
+            {
+                result.push_back(generate_unit_vector(random_engine, unit_distribution));
+            }
+            return result;
+        }();
+        return vectors;
+    }
+
     Vector3 random_unit_vector()
     {
-        constexpr double Pi = 3.14159265358979323846;
-        thread_local std::mt19937 random_engine(std::random_device{}());
-        std::uniform_real_distribution<double> unit_distribution(0.0, 1.0);
-        const double z = 1.0 - 2.0 * unit_distribution(random_engine);
-        const double azimuth = 2.0 * Pi * unit_distribution(random_engine);
-        const double radial = std::sqrt(1.0 - z * z);
-        return {radial * std::cos(azimuth), radial * std::sin(azimuth), z};
+        thread_local std::uint32_t random_state = [] {
+            const std::uint32_t seed = std::random_device{}();
+            return seed == 0 ? 0xA341316Cu : seed;
+        }();
+        random_state ^= random_state << 13;
+        random_state ^= random_state >> 17;
+        random_state ^= random_state << 5;
+        return random_unit_vectors()[random_state >> 22];
     }
 
     double shadow_attenuation(const Scene &scene, const Light& light, const Vector3& hit_point) {
@@ -114,6 +155,15 @@ Color Blunder::light_contribution(const Hit& hit, const Light& light) const
         if (specular > 0.0){
             contribution = contribution + light.color() * (specular * (1.0 - shadow_factor));
         }
+    }
+
+    if (dynamic_cast<const PointLight*>(&light)) {
+        const double distance_to_light = direction_to_light.magnitude();
+        const double transmittance = std::exp(-AtmosphereDensity * distance_to_light);
+        const Color atmosphere_attenuation =
+            Color{1.0, 1.0, 1.0} * transmittance +
+            AtmosphereColor * (1.0 - transmittance);
+        contribution = contribution * atmosphere_attenuation;
     }
 
     return contribution;

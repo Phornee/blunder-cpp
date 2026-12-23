@@ -33,12 +33,13 @@ bool is_inside(const Vector3& barycentric)
 namespace {
 struct Vertex
 {
-    explicit Vertex(const Vector3& position)
-        : position(position)
+    explicit Vertex(const Vector3& position, const Vector3& normal = Vector3{0.0, 0.0, 0.0})
+        : position(position), normal(normal)
     {
     }
 
     Vector3 position;
+    Vector3 normal{0.0, 0.0, 0.0};
 };
 
 class MeshTriangle
@@ -154,9 +155,9 @@ public:
             }
             mesh_parser::ParsedMesh mesh = parser->load(file);
 
-            vertices_.reserve(mesh.points.size());
-            for (const Vector3& point : mesh.points) {
-                vertices_.push_back(std::make_unique<Vertex>(point));
+            vertices_.reserve(mesh.vertices.size());
+            for (const mesh_parser::ParsedVertex& vertex : mesh.vertices) {
+                vertices_.push_back(std::make_unique<Vertex>(vertex.position, vertex.normal));
             }
 
             for (const auto& face : mesh.faces) {

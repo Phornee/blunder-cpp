@@ -20,18 +20,18 @@ Scene::Scene()
     Material& white_mat = add_material("White", Color{0.9, 0.9, 0.9}, 7.0, 0.1, std::make_unique<Texture>("assets/textures/beige-limestone-tiles-2k.jpg"));
 
     lights.push_back(std::make_unique<AmbientLight>("Omnilight", Color{0.0, 0.0, 0.2}));
-    lights.push_back(std::make_unique<PointLight>("WhiteLight", Color{1.0, 1.0, 1.0}, Vector3{-3.5, 0.0, 2.0}, 0.5));
+    lights.push_back(std::make_unique<PointLight>("WhiteLight", Color{1.0, 1.0, 1.0}, Vector3{-3.5, 0.0, 5.0}, 0.5));
     lights.push_back(std::make_unique<PointLight>("RedLight", Color{1.0, 0.7, 0.7}, Vector3{3.5, 4.0, -2.0}, 0.5));
     objects.push_back(std::make_unique<SphereObject>("RedSphere", red_mat, Vector3{0.0, 0.0, -5.0}, 3.0));
     objects.push_back(std::make_unique<SphereObject>("LeftSphere", blue_mat, Vector3{3.0, 2.0, 0.0}, 0.5));
-    objects.push_back(std::make_unique<SphereObject>("RightSphere", green_mat, Vector3{-2.0, 1.0, 5.0}, 0.5));
+    objects.push_back(std::make_unique<SphereObject>("RightSphere", green_mat, Vector3{-2.0, 1.0, 3.0}, 0.5));
     objects.push_back(std::make_unique<PlaneObject>("Floor", white_mat, Vector3{0.0, -3.0, 0.0}, Vector3{0.0, 1.0, 0.0}));
     objects.push_back(std::make_unique<TriangleObject>(
         "YellowTriangle", yellow_mat, Vector3{1.5, -2.4, 0.0}, Vector3{4.0, -2.4, 0.0}, Vector3{2.8, 0.0, 0.0}));
-    auto cube = std::make_unique<MeshObject>("Cube", green_mat, "assets/models/toroid.obj");
-    Matrix4 cube_transform =    Matrix4::scaling(Vector3{0.5, 0.5, 0.5}) *
-                                Matrix4::translation(Vector3{-1.0, -1.3, 3.0}) *
-                                Matrix4::rotation_y(45.0);
+    auto cube = std::make_unique<MeshObject>("Cube", white_mat, "assets/models/BodyChan.obj");
+    Matrix4 cube_transform =    Matrix4::translation(Vector3{-1.0, -2.3, 2.5}) *
+                                Matrix4::rotation_y(0.0) *
+                                Matrix4::scaling(Vector3{0.08, 0.08, 0.08});
                                 
     cube->set_transform(cube_transform);
     objects.push_back(std::move(cube));
@@ -80,14 +80,12 @@ std::optional<Hit> Scene::closest_hit(const Line3& ray) const
     double closest_lambda = std::numeric_limits<double>::max();
     for (const std::unique_ptr<Object>& object : objects)
     {
-        //if (!object->bounding_box() || object->bounding_box()->intersects(ray)) {
-            const std::optional<Hit> intersection = object->closest_intersection(ray);
-            if (intersection && intersection->lambda > epsilon && intersection->lambda < closest_lambda)
-            {
-                closest_lambda = intersection->lambda;
-                closest = intersection;
-            }
-        //}
+        const std::optional<Hit> intersection = object->closest_intersection(ray);
+        if (intersection && intersection->lambda > epsilon && intersection->lambda < closest_lambda)
+        {
+            closest_lambda = intersection->lambda;
+            closest = intersection;
+        }
     }
     return closest;
 }

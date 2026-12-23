@@ -9,9 +9,13 @@
 
 namespace
 {
+    // Larger nodes fall back to linear triangle checks to keep the tree small.
     constexpr std::size_t MaxLeafTriangles = 8;
+    // A depth limit prevents pathological geometry from producing endless
+    // subdivision or a deeply nested tree.
     constexpr std::size_t MaxDepth = 10;
 
+    /// @brief Computes the smallest AABB containing every supplied bound.
     AABB combined_bounds(const std::vector<AABB>& bounds)
     {
         if (bounds.empty()) {
@@ -31,6 +35,7 @@ namespace
         return AABB(minimum, maximum);
     }
 
+    /// @brief Creates the initial index list shared by the root octree node.
     std::vector<std::size_t> make_triangle_indices(std::size_t count)
     {
         std::vector<std::size_t> indices;
@@ -79,6 +84,12 @@ namespace
     }
 }
 
+/**
+ * @brief Builds the root node from an ordered set of triangle bounds.
+ *
+ * The vector position of each bound is used as its triangle index throughout
+ * the tree, so callers must keep the bounds aligned with their triangle list.
+ */
 MeshOctree::MeshOctree(const std::vector<AABB>& triangle_bounds)
     : MeshOctree(
           combined_bounds(triangle_bounds),
@@ -99,6 +110,13 @@ MeshOctree::MeshOctree(
     subdivide(triangle_bounds, depth);
 }
 
+/**
+ * @brief Recursively subdivides this node while it exceeds leaf limits.
+ *
+ * A triangle is placed in a child only when its full bounds fit inside that
+ * child's octant. Crossing triangles stay at this node because they cannot
+ * be assigned to exactly one child.
+ */
 void MeshOctree::subdivide(
     const std::vector<AABB>& triangle_bounds,
     std::size_t depth)
@@ -133,6 +151,8 @@ void MeshOctree::subdivide(
         return;
     }
 
+    // A triangle retained here can span an octant boundary. Child indices are
+    // removed from this node and owned exclusively by their respective nodes.
     triangle_indices_ = std::move(remaining_triangles);
     for (std::size_t octant = 0; octant < 8; ++octant) {
         if (!child_triangles[octant].empty()) {
@@ -149,6 +169,8 @@ std::vector<std::size_t> MeshOctree::ray_candidates(const Line3& ray) const
 {
     std::vector<std::size_t> candidates;
     collect_ray_candidates(ray, candidates);
+    // Sorted output keeps ray processing deterministic and allows callers to
+    // use the result consistently regardless of traversal order.
     std::sort(candidates.begin(), candidates.end());
     return candidates;
 }

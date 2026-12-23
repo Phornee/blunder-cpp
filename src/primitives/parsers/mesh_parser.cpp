@@ -27,8 +27,9 @@ void MeshParser::save_yml(
 
     stream << std::setprecision(std::numeric_limits<double>::max_digits10);
     stream << "points:\n";
-    for (const Vector3& point : mesh.points) {
-        stream << "    - [" << point.x << ", " << point.y << ", " << point.z << "]\n";
+    for (const ParsedVertex& vertex : mesh.vertices) {
+        stream << "    - [" << vertex.position.x << ", "
+               << vertex.position.y << ", " << vertex.position.z << "]\n";
     }
 
     stream << "\nfaces:\n";

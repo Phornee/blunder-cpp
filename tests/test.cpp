@@ -10,6 +10,7 @@
 #include <blunder/primitives/plane_object.hpp>
 #include <blunder/primitives/sphere_object.hpp>
 #include <blunder/primitives/triangle_object.hpp>
+#include <blunder/primitives/parsers/wavefront_parser.hpp>
 #include <blunder/scene.hpp>
 #include <blunder/texture.hpp>
 #include <geom3/sphere.hpp>
@@ -84,6 +85,15 @@ int main()
     assert(backface_mesh.intersects(back_face_ray).empty());
     assert(!backface_mesh.closest_intersection(back_face_ray).has_value());
 
+    const wavefront_parser::WavefrontParser wavefront_parser;
+    const mesh_parser::ParsedMesh mesh_with_normals =
+        wavefront_parser.load("tests/fixtures/vertex_normals.obj");
+    assert(mesh_with_normals.vertices.size() == 3);
+    assert((mesh_with_normals.vertices[0].position == Vector3{0.0, 0.0, 0.0}));
+    assert((mesh_with_normals.vertices[0].normal == Vector3{1.0, 0.0, 0.0}));
+    assert((mesh_with_normals.vertices[1].normal == Vector3{0.0, 0.0, 1.0}));
+    assert((mesh_with_normals.vertices[2].normal == Vector3{0.0, 1.0, 0.0}));
+
     const MeshObject yaml_mesh("YamlMesh", shared_material, "assets/cubo.yml");
     assert(yaml_mesh.bounding_box().has_value());
     assert((yaml_mesh.bounding_box()->minimum() == Vector3{-1.0, -1.0, -1.0}));
@@ -91,6 +101,7 @@ int main()
 
     const Scene scene;
     assert(scene.objects[5]->bounding_box().has_value());
+    assert((scene.objects[5]->transform() * Vector3::zero == Vector3{-1.0, -4.3, 3.0}));
     assert(dynamic_cast<const SphereObject*>(scene.objects[0].get()) != nullptr);
     assert(dynamic_cast<const PlaneObject*>(scene.objects[3].get()) != nullptr);
     assert(dynamic_cast<const TriangleObject*>(scene.objects[4].get()) != nullptr);

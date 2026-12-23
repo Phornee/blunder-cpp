@@ -47,7 +47,12 @@ std::vector<Hit> Object::intersects(const Line3& line) const
 
 std::optional<Hit> Object::closest_intersection(const Line3& line) const
 {
-    std::optional<Hit> hit = transformed_shape()->closest_intersection(line);
+    const Shape* shape = transformed_shape();
+    if (bounding_box_ && !bounding_box_->intersects(line)) {
+        return std::nullopt;
+    }
+
+    std::optional<Hit> hit = shape->closest_intersection(line);
     if (hit) {
         hit->object = this;
     }

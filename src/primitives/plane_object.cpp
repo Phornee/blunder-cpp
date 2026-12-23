@@ -16,7 +16,6 @@ PlaneObject::PlaneObject(
 {
     transform_ = Matrix4::translation(point);
     transform_shape();
-    bounding_box_ = std::nullopt;
 }
 
 void PlaneObject::transform_shape() const
@@ -25,6 +24,7 @@ void PlaneObject::transform_shape() const
     Vector3 transformed_point = transform_ * plane->a;
     Vector3 transformed_normal = transform_.transform_direction(plane->n);
     transformed_shape_ = std::make_unique<Plane>(transformed_point, transformed_normal);
+    bounding_box_ = std::nullopt;
 }
 
 Color PlaneObject::albedo_at(const Vector3& point) const
