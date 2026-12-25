@@ -15,26 +15,6 @@ namespace
     // subdivision or a deeply nested tree.
     constexpr std::size_t MaxDepth = 10;
 
-    /// @brief Computes the smallest AABB containing every supplied bound.
-    AABB combined_bounds(const std::vector<AABB>& bounds)
-    {
-        if (bounds.empty()) {
-            return AABB(Vector3::zero, Vector3::zero);
-        }
-
-        Vector3 minimum = bounds.front().minimum();
-        Vector3 maximum = bounds.front().maximum();
-        for (const AABB& item : bounds) {
-            minimum.x = std::min(minimum.x, item.minimum().x);
-            minimum.y = std::min(minimum.y, item.minimum().y);
-            minimum.z = std::min(minimum.z, item.minimum().z);
-            maximum.x = std::max(maximum.x, item.maximum().x);
-            maximum.y = std::max(maximum.y, item.maximum().y);
-            maximum.z = std::max(maximum.z, item.maximum().z);
-        }
-        return AABB(minimum, maximum);
-    }
-
     /// @brief Creates the initial index list shared by the root octree node.
     std::vector<std::size_t> make_triangle_indices(std::size_t count)
     {
@@ -92,7 +72,7 @@ namespace
  */
 MeshOctree::MeshOctree(const std::vector<AABB>& triangle_bounds)
     : MeshOctree(
-          combined_bounds(triangle_bounds),
+          AABB(triangle_bounds),
           make_triangle_indices(triangle_bounds.size()),
           triangle_bounds,
           0)

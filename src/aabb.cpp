@@ -26,6 +26,21 @@ AABB::AABB(const Vector3& minimum, const Vector3& maximum)
     validate_bounds(minimum_, maximum_);
 }
 
+AABB::AABB(const std::vector<AABB>& bounds)
+    : minimum_(bounds.empty() ? Vector3::zero : bounds.front().minimum()),
+      maximum_(bounds.empty() ? Vector3::zero : bounds.front().maximum())
+{
+    for (const AABB& bound : bounds) {
+        minimum_.x = std::min(minimum_.x, bound.minimum().x);
+        minimum_.y = std::min(minimum_.y, bound.minimum().y);
+        minimum_.z = std::min(minimum_.z, bound.minimum().z);
+        maximum_.x = std::max(maximum_.x, bound.maximum().x);
+        maximum_.y = std::max(maximum_.y, bound.maximum().y);
+        maximum_.z = std::max(maximum_.z, bound.maximum().z);
+    }
+    validate_bounds(minimum_, maximum_);
+}
+
 const Vector3& AABB::minimum() const noexcept
 {
     return minimum_;
@@ -69,6 +84,13 @@ bool AABB::contains(const Vector3& point) const noexcept
     return point.x >= minimum_.x && point.x <= maximum_.x &&
            point.y >= minimum_.y && point.y <= maximum_.y &&
            point.z >= minimum_.z && point.z <= maximum_.z;
+}
+
+bool AABB::overlaps(const AABB& other) const noexcept
+{
+    return minimum_.x <= other.maximum_.x && maximum_.x >= other.minimum_.x &&
+           minimum_.y <= other.maximum_.y && maximum_.y >= other.minimum_.y &&
+           minimum_.z <= other.maximum_.z && maximum_.z >= other.minimum_.z;
 }
 
 bool AABB::intersects(const Line3& ray) const

@@ -1,7 +1,7 @@
 #include <blunder/primitives/mesh_object.hpp>
 
 #include <blunder/aabb.hpp>
-#include <blunder/octree.hpp>
+#include <blunder/bbtree.hpp>
 #include <blunder/primitives/parsers/blunder_parser.hpp>
 #include <blunder/primitives/parsers/mesh_parser.hpp>
 #include <blunder/primitives/parsers/wavefront_parser.hpp>
@@ -185,8 +185,8 @@ public:
         : vertices_(std::move(vertices)),
           triangles_(std::move(triangles))
     {
-        const ScopedLogTimer timer("Octree building 2");
-        build_octree();
+        const ScopedLogTimer timer("BBTree building");
+        build_bbtree();
     }
 
     std::vector<Vector3> vertex_positions() const
@@ -239,7 +239,7 @@ public:
     std::vector<Hit> intersects(const Line3& line) const override
     {
         std::vector<Hit> intersections;
-        for (const std::size_t index : octree_->ray_candidates(line)) {
+        for (const std::size_t index : bbtree_->ray_candidates(line)) {
             const MeshTriangle& triangle = triangles_[index];
             const std::optional<Hit> hit = triangle.closest_intersection(line);
             if (hit && hit->lambda >= epsilon) {
@@ -252,7 +252,7 @@ public:
     std::optional<Hit> closest_intersection(const Line3& line) const override
     {
         std::optional<Hit> closest;
-        for (const std::size_t index : octree_->ray_candidates(line)) {
+        for (const std::size_t index : bbtree_->ray_candidates(line)) {
             const MeshTriangle& triangle = triangles_[index];
             const std::optional<Hit> hit = triangle.closest_intersection(line);
             if (hit && hit->lambda >= epsilon
@@ -264,19 +264,21 @@ public:
     }
 
 private:
-    void build_octree()
+    void build_bbtree()
     {
         std::vector<AABB> triangle_bounds;
         triangle_bounds.reserve(triangles_.size());
         for (const MeshTriangle& triangle : triangles_) {
             triangle_bounds.push_back(triangle.bounds());
         }
-        octree_ = std::make_unique<MeshOctree>(triangle_bounds);
+        bbtree_ = std::make_unique<BBTree>(
+            triangle_bounds,
+            BBTree::SplitStrategy::SurfaceAreaHeuristic);
     }
 
     std::vector<std::unique_ptr<Vertex>> vertices_;
     std::vector<MeshTriangle> triangles_;
-    std::unique_ptr<MeshOctree> octree_;
+    std::unique_ptr<BBTree> bbtree_;
 };
 }
 

@@ -18,8 +18,8 @@ class Line3;
 /// Owns the state and pixel data for the Blunder application.
 class Blunder{
 public:
-    static constexpr int PixelWidth = 800;
-    static constexpr int PixelHeight = 600;
+    static constexpr int PixelWidth = 400;
+    static constexpr int PixelHeight = 300;
     using PixelGrid = std::array<std::array<SDL_Color, PixelWidth>, PixelHeight>;
 
     /// Creates a Blunder instance with the default ray-tracing scene.

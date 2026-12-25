@@ -4,6 +4,8 @@
 #include <memory>
 #include <stdexcept>
 
+#include <blunder/aabb.hpp>
+#include <blunder/bbtree.hpp>
 #include <blunder/material.hpp>
 #include <blunder/primitives/mesh_object.hpp>
 #include <blunder/primitives/object.hpp>
@@ -17,6 +19,88 @@
 
 int main()
 {
+    const AABB combined_aabb(std::vector<AABB>{
+        AABB(Vector3{-2.0, 1.0, 0.0}, Vector3{0.0, 3.0, 2.0}),
+        AABB(Vector3{1.0, -1.0, -3.0}, Vector3{4.0, 2.0, 1.0})});
+    assert((combined_aabb.minimum() == Vector3{-2.0, -1.0, -3.0}));
+    assert((combined_aabb.maximum() == Vector3{4.0, 3.0, 2.0}));
+    const AABB touching_aabb(Vector3{4.0, 0.0, 0.0}, Vector3{5.0, 1.0, 1.0});
+    const AABB separate_aabb(Vector3{5.1, 0.0, 0.0}, Vector3{6.0, 1.0, 1.0});
+    assert(combined_aabb.overlaps(touching_aabb));
+    assert(!combined_aabb.overlaps(separate_aabb));
+    const AABB empty_combined_aabb(std::vector<AABB>{});
+    assert((empty_combined_aabb.minimum() == Vector3::zero));
+    assert((empty_combined_aabb.maximum() == Vector3::zero));
+
+    const BBTree bbtree(std::vector<AABB>{
+        AABB(Vector3{0.5, 0.0, 0.0}, Vector3{1.0, 1.0, 1.0}),
+        AABB(Vector3{1.5, 0.0, 0.0}, Vector3{2.0, 1.0, 1.0}),
+        AABB(Vector3{2.5, 0.0, 0.0}, Vector3{3.0, 1.0, 1.0}),
+        AABB(Vector3{3.5, 0.0, 0.0}, Vector3{4.0, 1.0, 1.0}),
+        AABB(Vector3{6.0, 0.0, 0.0}, Vector3{6.5, 1.0, 1.0}),
+        AABB(Vector3{7.0, 0.0, 0.0}, Vector3{7.5, 1.0, 1.0}),
+        AABB(Vector3{8.0, 0.0, 0.0}, Vector3{8.5, 1.0, 1.0}),
+        AABB(Vector3{9.0, 0.0, 0.0}, Vector3{9.5, 1.0, 1.0}),
+        AABB(Vector3{4.5, 0.0, 0.0}, Vector3{5.5, 1.0, 1.0})});
+    const std::vector<std::size_t> bbtree_left_candidates =
+        bbtree.ray_candidates(Line3{Vector3{2.75, 0.5, 0.5}, Vector3{2.5, 0.5, 0.5}});
+    assert((bbtree_left_candidates == std::vector<std::size_t>{0, 1, 2, 3, 8}));
+    const std::vector<std::size_t> bbtree_split_candidates =
+        bbtree.ray_candidates(Line3{Vector3{5.0, 0.5, 0.5}, Vector3{6.0, 0.5, 0.5}});
+    assert((bbtree_split_candidates == std::vector<std::size_t>{
+        0, 1, 2, 3, 4, 5, 6, 7, 8}));
+
+    std::vector<AABB> unbalanced_bounds;
+    for (std::size_t index = 1; index <= 8; ++index) {
+        const double minimum = static_cast<double>(index);
+        unbalanced_bounds.emplace_back(
+            Vector3{minimum, 0.0, 0.0},
+            Vector3{minimum + 0.1, 1.0, 1.0});
+    }
+    unbalanced_bounds.emplace_back(
+        Vector3{99.0, 0.0, 0.0},
+        Vector3{99.1, 1.0, 1.0});
+    const BBTree equal_halves_tree(unbalanced_bounds);
+    const BBTree balanced_references_tree(
+        unbalanced_bounds,
+        BBTree::SplitStrategy::BalancedReferences);
+    const BBTree surface_area_heuristic_tree(
+        unbalanced_bounds,
+        BBTree::SplitStrategy::SurfaceAreaHeuristic);
+    const Line3 left_side_ray{
+        Vector3{1.05, 0.5, 0.5},
+        Vector3{0.5, 0.5, 0.5}};
+    assert(equal_halves_tree.ray_candidates(left_side_ray).size() == 8);
+    assert((balanced_references_tree.ray_candidates(left_side_ray)
+        == std::vector<std::size_t>{0, 1, 2, 3, 4}));
+    assert(surface_area_heuristic_tree.ray_candidates(left_side_ray).size() == 8);
+
+    std::vector<double> triangle_areas(unbalanced_bounds.size(), 1.0);
+    triangle_areas.front() = 100.0;
+    const BBTree balanced_area_tree(unbalanced_bounds, triangle_areas);
+    assert((balanced_area_tree.ray_candidates(left_side_ray)
+        == std::vector<std::size_t>{0}));
+
+    bool rejected_mismatched_triangle_areas = false;
+    try {
+        const BBTree invalid_area_tree(
+            unbalanced_bounds,
+            std::vector<double>{1.0});
+    } catch (const std::invalid_argument&) {
+        rejected_mismatched_triangle_areas = true;
+    }
+    assert(rejected_mismatched_triangle_areas);
+
+    std::vector<double> negative_triangle_areas(unbalanced_bounds.size(), 1.0);
+    negative_triangle_areas.front() = -1.0;
+    bool rejected_negative_triangle_area = false;
+    try {
+        const BBTree invalid_area_tree(unbalanced_bounds, negative_triangle_areas);
+    } catch (const std::invalid_argument&) {
+        rejected_negative_triangle_area = true;
+    }
+    assert(rejected_negative_triangle_area);
+
     const Material shared_material(Color{0.9, 0.7, 0.7});
     const SphereObject first_object(
         "First",
@@ -56,7 +140,7 @@ int main()
     assert(triangle_color.g() == shared_material.color().g());
     assert(triangle_color.b() == shared_material.color().b());
 
-    const MeshObject octree_mesh("OctreeMesh", shared_material, "assets/toroid.obj");
+    const MeshObject bbtree_mesh("BBTreeMesh", shared_material, "assets/toroid.obj");
     const Vector3 toroid_a{1.0, 0.0, 0.0};
     const Vector3 toroid_b{0.980785280, 0.195090322, 0.0};
     const Vector3 toroid_c{0.962120822, 0.191377730, 0.095670858};
@@ -64,11 +148,11 @@ int main()
     const Line3 mesh_ray{
         mesh_hit_point + Vector3{0.0, 0.0, 1.0},
         mesh_hit_point - Vector3{0.0, 0.0, 1.0}};
-    const std::vector<Scene::Hit> mesh_hits = octree_mesh.intersects(mesh_ray);
+    const std::vector<Scene::Hit> mesh_hits = bbtree_mesh.intersects(mesh_ray);
     assert(!mesh_hits.empty());
-    assert(mesh_hits.front().object == &octree_mesh);
-    assert(octree_mesh.closest_intersection(mesh_ray).has_value());
-    assert(!(octree_mesh.normal_at(mesh_hit_point) == Vector3::zero));
+    assert(mesh_hits.front().object == &bbtree_mesh);
+    assert(bbtree_mesh.closest_intersection(mesh_ray).has_value());
+    assert(!(bbtree_mesh.normal_at(mesh_hit_point) == Vector3::zero));
 
     const MeshObject backface_mesh(
         "BackfaceMesh",
